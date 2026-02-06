@@ -64,5 +64,13 @@ export function useDeleteUser() {
         return list.filter((u) => u.id !== deletedId)
       })
     },
+    onError: (error: Error, deletedId) => {
+      if (error?.message?.toLowerCase().includes('not found')) {
+        queryClient.setQueryData<User[]>(QUERY_KEY, (old) => {
+          const list = Array.isArray(old) ? old : []
+          return list.filter((u) => u.id !== deletedId)
+        })
+      }
+    },
   })
 }

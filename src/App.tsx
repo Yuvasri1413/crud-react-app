@@ -65,16 +65,21 @@ export default function App() {
     }
   }
 
+  const deleteNotFound =
+    deleteUser.isError && deleteUser.error?.message?.toLowerCase().includes('not found')
   const formError =
-    createUser.isError || updateUser.isError || deleteUser.isError
+    createUser.isError || updateUser.isError || (deleteUser.isError && !deleteNotFound)
   const errorMessage =
-    createUser.error?.message ??
-    updateUser.error?.message ??
-    deleteUser.error?.message ??
-    (isError ? error?.message : null)
+    deleteNotFound
+      ? null
+      : createUser.error?.message ??
+        updateUser.error?.message ??
+        deleteUser.error?.message ??
+        (isError ? error?.message : null)
 
   return (
     <Layout>
+      
       {successMessage && (
         <Message type="success">{successMessage}</Message>
       )}
