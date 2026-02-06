@@ -39,6 +39,7 @@ export function UserTable({
 }: UserTableProps) {
   const theme = useTheme()
   const isSmallScreen = useMediaQuery(theme.breakpoints.down('sm'))
+  const isTabletOrBelow = useMediaQuery(theme.breakpoints.down('md'))
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null)
   const [menuUser, setMenuUser] = useState<null | User>(null)
 
@@ -85,18 +86,23 @@ export function UserTable({
     )
   }
 
+  const COL_MIN_WIDTH = 90
   const cellSx = {
     fontWeight: 'bold' as const,
     px: { xs: 1, sm: 2 },
     py: { xs: 1.25, sm: 1.5 },
     fontSize: { xs: '0.8125rem', sm: '0.875rem' },
     whiteSpace: 'nowrap',
+    ...(isTabletOrBelow && { minWidth: COL_MIN_WIDTH }),
   }
   const bodyCellSx = {
     px: { xs: 1, sm: 2 },
     py: { xs: 1.25, sm: 1.5 },
     fontSize: { xs: '0.8125rem', sm: '0.875rem' },
+    ...(isTabletOrBelow && { minWidth: COL_MIN_WIDTH }),
   }
+  const ELLIPSIS_MIN_LENGTH = 50
+  const ELLIPSIS_SHOW_CHARS = 10
 
   const menuOpen = Boolean(menuPosition && menuUser)
 
@@ -111,26 +117,49 @@ export function UserTable({
           width: '100%',
         }}
       >
-        <Table size="medium" aria-label="Users table" sx={{ minWidth: 400, width: '100%' }}>
+        <Table
+          size="medium"
+          aria-label="Users table"
+          sx={{
+            minWidth: isTabletOrBelow ? TABLE_FIELDS.length * COL_MIN_WIDTH + 100 : 400,
+            width: '100%',
+          }}
+        >
           <TableHead>
             <TableRow>
               {TABLE_FIELDS.map((field) => (
                 <TableCell key={field.key} sx={cellSx}>
-                  {field.label}
+                  {field.label.length > ELLIPSIS_MIN_LENGTH ? (
+                    <Box component="span" title={field.label}>
+                      {field.label.slice(0, ELLIPSIS_SHOW_CHARS)}…
+                    </Box>
+                  ) : (
+                    field.label
+                  )}
                 </TableCell>
               ))}
-              <TableCell align="right" sx={cellSx}>Actions</TableCell>
+              <TableCell align="right" sx={{ ...cellSx, ...(isTabletOrBelow && { minWidth: 72 }) }}>Actions</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {users.map((user) => (
               <TableRow key={user.id} hover>
-                {TABLE_FIELDS.map((field) => (
-                  <TableCell key={field.key} sx={bodyCellSx}>
-                    {String((user as Record<string, unknown>)[field.key] ?? '')}
-                  </TableCell>
-                ))}
-                <TableCell align="right" sx={bodyCellSx}>
+                {TABLE_FIELDS.map((field) => {
+                  const value = String((user as Record<string, unknown>)[field.key] ?? '')
+                  const useEllipsis = value.length > ELLIPSIS_MIN_LENGTH
+                  return (
+                    <TableCell key={field.key} sx={bodyCellSx}>
+                      {useEllipsis ? (
+                        <Box component="span" title={value}>
+                          {value.slice(0, ELLIPSIS_SHOW_CHARS)}…
+                        </Box>
+                      ) : (
+                        value
+                      )}
+                    </TableCell>
+                  )
+                })}
+                <TableCell align="right" sx={{ ...bodyCellSx, ...(isTabletOrBelow && { minWidth: 72 }) }}>
                   <Box component="span" sx={{ display: 'inline-flex', gap: 0.5, flexWrap: 'nowrap', alignItems: 'center' }}>
                     {isSmallScreen ? (
                       <IconButton
