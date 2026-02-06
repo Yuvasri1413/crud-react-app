@@ -20,7 +20,7 @@ const fallbackStore = {
 function getStoreOrFallback() {
   if (typeof getStore === 'function') {
     try {
-      const s = getStore({ name: STORE_NAME, consistency: 'strong' })
+      const s = getStore({ name: STORE_NAME })
       if (s && typeof s.get === 'function') return s
     } catch (_) {}
   }
