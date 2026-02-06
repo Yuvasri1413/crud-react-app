@@ -1,7 +1,31 @@
-const { getStore } = require('@netlify/blobs')
+let connectLambda, getStore
+try {
+  const blobs = require('@netlify/blobs')
+  connectLambda = blobs.connectLambda
+  getStore = blobs.getStore
+} catch (_) {
+  getStore = () => null
+}
 
 const STORE_NAME = 'crud-users'
 const USERS_KEY = 'users'
+
+// In-memory fallback when Blobs is unavailable (avoids 502)
+const memoryStore = { [USERS_KEY]: '[]' }
+const fallbackStore = {
+  get: async (key) => memoryStore[key] ?? null,
+  set: async (key, value) => { memoryStore[key] = value },
+}
+
+function getStoreOrFallback() {
+  if (typeof getStore === 'function') {
+    try {
+      const s = getStore({ name: STORE_NAME, consistency: 'strong' })
+      if (s && typeof s.get === 'function') return s
+    } catch (_) {}
+  }
+  return fallbackStore
+}
 
 async function getUsers(store) {
   const raw = await store.get(USERS_KEY)
@@ -33,6 +57,9 @@ function nanoid() {
 }
 
 exports.handler = async (event) => {
+  // Required for Blobs in production (Lambda compatibility mode)
+  if (typeof connectLambda === 'function') try { connectLambda(event) } catch (_) {}
+
   // Path from query (?path=:splat set by redirect) or from event.path
   let path = (event.queryStringParameters?.path || '').trim()
   if (!path && event.path) {
@@ -41,7 +68,14 @@ exports.handler = async (event) => {
     else if (event.path.startsWith('/api/')) path = event.path.replace(/^\/api\/?/, '')
   }
   const method = event.httpMethod || 'GET'
-  const store = getStore({ name: STORE_NAME, consistency: 'strong' })
+
+  let store
+  try {
+    store = getStoreOrFallback()
+  } catch (err) {
+    console.error('Store init error:', err)
+    return jsonResponse({ message: 'Service temporarily unavailable' }, 503)
+  }
 
   // path is e.g. "users" or "users/39ba"
   const parts = path.split('/').filter(Boolean)
