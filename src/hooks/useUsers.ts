@@ -27,7 +27,15 @@ export function useCreateUser() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: UserCreate) => usersApi.create(payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
+    onSuccess: (newUser) => {
+      // Update cache immediately so the new user appears without refresh
+      // (avoids relying on refetch with eventual consistency / Blobs)
+      queryClient.setQueryData(QUERY_KEY, (old: unknown) => {
+        const list = Array.isArray(old) ? old : []
+        return [...list, newUser]
+      })
+      queryClient.invalidateQueries({ queryKey: QUERY_KEY })
+    },
   })
 }
 
@@ -36,7 +44,15 @@ export function useUpdateUser() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: Partial<UserCreate> }) =>
       usersApi.update(id, payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
+    onSuccess: (updatedUser) => {
+      queryClient.setQueryData(QUERY_KEY, (old: unknown) => {
+        const list = Array.isArray(old) ? old : []
+        return list.map((u: { id: string }) =>
+          u.id === updatedUser.id ? updatedUser : u
+        )
+      })
+      queryClient.invalidateQueries({ queryKey: QUERY_KEY })
+    },
   })
 }
 
@@ -44,6 +60,12 @@ export function useDeleteUser() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => usersApi.delete(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
+    onSuccess: (_, deletedId) => {
+      queryClient.setQueryData(QUERY_KEY, (old: unknown) => {
+        const list = Array.isArray(old) ? old : []
+        return list.filter((u: { id: string }) => u.id !== deletedId)
+      })
+      queryClient.invalidateQueries({ queryKey: QUERY_KEY })
+    },
   })
 }
