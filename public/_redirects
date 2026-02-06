@@ -1,0 +1,6 @@
+# Proxy API requests to the serverless function (must be before SPA rule)
+# :splat = path after /api/ (e.g. users or users/123)
+/api/*  /.netlify/functions/api?path=:splat  200
+
+# SPA fallback: serve index.html for all other routes
+/*    /index.html   200
